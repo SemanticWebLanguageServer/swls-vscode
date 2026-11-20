@@ -90,15 +90,14 @@ async function currentCommand(
 async function install(
   context: vscode.ExtensionContext,
   channel: vscode.OutputChannel,
-  version?: string,
+  tag: string,
 ): Promise<string> {
-  version = version ?? (await getLatestRelease());
 
   const binaryPath = path.join(context.extensionPath, BINARY_NAME);
   const tmpPath = path.join(context.extensionPath, `${BINARY_NAME}.tmp`);
 
   const target = getTarget();
-  const url = `https://github.com/${REPO}/releases/download/${version}/${PLAIN}-${target}`;
+  const url = `https://github.com/${REPO}/releases/download/${tag}/${PLAIN}-${target}`;
   channel.appendLine(`Downloading from ${url} to ${tmpPath}`);
 
   try {
@@ -128,18 +127,69 @@ async function install(
   return binaryPath;
 }
 
-async function getLatestRelease(): Promise<string> {
-  const res = await fetch(`https://api.github.com/repos/${REPO}/releases`, {
+type Channel = "stable" | "nightly";
+
+interface Release {
+  /** Git tag the release assets are downloaded from. */
+  tag: string;
+  /** What `swls --version` reports for a binary from this release. */
+  version: string;
+}
+
+interface GhRelease {
+  tag_name?: string;
+  name?: string;
+  prerelease?: boolean;
+  draft?: boolean;
+}
+
+function getChannel(): Channel {
+  const value = vscode.workspace
+    .getConfiguration("swls")
+    .get<string>("channel", "stable");
+  return value === "nightly" ? "nightly" : "stable";
+}
+
+async function githubApi<T>(path: string): Promise<T> {
+  const res = await fetch(`https://api.github.com/repos/${REPO}${path}`, {
+    headers: { Accept: "application/vnd.github+json" },
     signal: AbortSignal.timeout(10_000),
   });
-  const json: { tag_name: string }[] = await res.json();
+  if (!res.ok) {
+    throw new Error(`GitHub API ${path}: HTTP ${res.status}`);
+  }
+  return (await res.json()) as T;
+}
+
+async function getLatestRelease(channel: Channel): Promise<Release> {
+  if (channel === "nightly") {
+    // A single rolling release, rebuilt on every push to main. Its name is
+    // `nightly-<short sha>`, which is also what the binary reports.
+    const release = await githubApi<GhRelease>("/releases/tags/nightly");
+    if (!release.name) {
+      throw new Error("Nightly release has no name");
+    }
+    return { tag: "nightly", version: release.name };
+  }
+
+  const releases = await githubApi<GhRelease[]>("/releases");
   // Match only the main binary releases (swls-vX.Y.Z), not the per-language
-  // sub-crate tags (swls-lang-*, swls-core-*) which also start with "swls-".
-  const latest = json.find((x) => /^swls-v\d/.test(x.tag_name ?? ""));
-  if (!latest) {
+  // sub-crate tags (swls-lang-*, swls-core-*) which also start with "swls-",
+  // and skip pre-releases (swls-vX.Y.Z-beta.N).
+  const latest = releases.find(
+    (x) => !x.prerelease && !x.draft && /^swls-v\d/.test(x.tag_name ?? ""),
+  );
+  if (!latest?.tag_name) {
     throw new Error("No valid release found");
   }
-  return latest.tag_name;
+  return { tag: latest.tag_name, version: normalizeVersion(latest.tag_name) };
+}
+
+// `swls --version` may report a bare semver ("0.3.0") while stable release
+// tags are prefixed ("swls-v0.3.0"). Normalize both sides so an up-to-date
+// binary doesn't keep prompting to update.
+function normalizeVersion(version: string): string {
+  return version.replace(/^swls-v/, "");
 }
 
 async function checkForUpdates(
@@ -150,29 +200,27 @@ async function checkForUpdates(
   let currentVersion = "";
   try {
     const cmd = await currentCommand(context);
-    currentVersion = await getCurrentVersion(cmd, channel);
+    currentVersion = normalizeVersion(await getCurrentVersion(cmd, channel));
   } catch {
     // no binary installed yet
   }
-  // The binary may report its version as a bare semver ("0.4.0") or as the
-  // release tag ("swls-v0.4.0"), depending on build. Normalize the same way
-  // as `latestVersion` below so equal versions actually compare equal.
-  currentVersion = currentVersion.replace(/^swls-v/, "");
 
-  let latestTag: string;
+  const releaseChannel = getChannel();
+  let latest: Release;
   try {
-    latestTag = await getLatestRelease();
+    latest = await getLatestRelease(releaseChannel);
   } catch (err) {
-    channel.appendLine(`Failed to fetch latest release: ${err}`);
+    channel.appendLine(
+      `Failed to fetch latest ${releaseChannel} release: ${err}`,
+    );
     return;
   }
-  // `swls --version` reports a bare semver (e.g. "0.3.0") while the release
-  // tag is prefixed ("swls-v0.3.0"). Normalize before comparing/displaying so
-  // an up-to-date binary doesn't keep prompting to update.
-  const latestVersion = latestTag.replace(/^swls-v/, "");
+  const latestVersion = latest.version;
 
   if (currentVersion === latestVersion) {
-    channel.appendLine(`Already at latest version: ${currentVersion}`);
+    channel.appendLine(
+      `Already at latest ${releaseChannel} version: ${currentVersion}`,
+    );
     return;
   }
 
@@ -194,7 +242,7 @@ async function checkForUpdates(
   if (!doUpdate) {return;}
 
   try {
-    await install(context, channel, latestTag);
+    await install(context, channel, latest.tag);
   } catch (err) {
     channel.appendLine(`Failed to install: ${err}`);
     vscode.window.showWarningMessage(`swls: installation failed. (${err})`);
@@ -350,6 +398,19 @@ export async function activate(context: ExtensionContext) {
       channel.appendLine(`Update check failed: ${err}`);
     });
   }
+
+  // Switching release channel offers that channel's binary right away,
+  // instead of waiting for the next window reload.
+  context.subscriptions.push(
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (!e.affectsConfiguration("swls.channel")) {return;}
+      const cfg = vscode.workspace.getConfiguration("swls");
+      if (cfg.get<boolean>("forceWasm") ?? false) {return;}
+      checkForUpdates(false, context, channel).catch((err) => {
+        channel.appendLine(`Update check failed: ${err}`);
+      });
+    }),
+  );
 }
 
 export async function deactivate(): Promise<void> {

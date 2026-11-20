@@ -150,6 +150,19 @@
             "default": true,
             "description": "Check for new releases from GitHub."
           },
+          "swls.channel": {
+            "type": "string",
+            "enum": [
+              "stable",
+              "nightly"
+            ],
+            "enumDescriptions": [
+              "Tagged releases (swls-vX.Y.Z).",
+              "Rolling build of the main branch, rebuilt on every push. May be broken."
+            ],
+            "default": "stable",
+            "description": "Which swls releases to download and update to from GitHub."
+          },
           "swls.automaticUpdate": {
             "type": "boolean",
             "default": false,

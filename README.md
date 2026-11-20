@@ -73,6 +73,7 @@ All settings live under the `swls` prefix.
 | `swls.formatLanguages` | string[] | `["turtle"]` | Languages document formatting is enabled for. Values: `turtle`, `trig`, `n3`, `jsonld` |
 | `swls.checkUpdate` | boolean | `true` | Check GitHub for new releases on startup |
 | `swls.automaticUpdate` | boolean | `false` | Install updates without prompting |
+| `swls.channel` | `stable` \| `nightly` | `stable` | `nightly` follows a rolling build of `main`, rebuilt on every push |
 | `swls.log` | string | `"debug"` | Log level: `error`, `warn`, `info`, `debug`, `trace` |
 | `swls.ontologies` | string[] | `[]` | Extra ontology URLs to load |
 | `swls.shapes` | string[] | `[]` | Extra SHACL shape URLs to load |
