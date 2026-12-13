@@ -76,6 +76,7 @@ All settings live under the `swls` prefix.
 | `swls.log` | string | `"debug"` | Log level: `error`, `warn`, `info`, `debug`, `trace` |
 | `swls.ontologies` | string[] | `[]` | Extra ontology URLs to load |
 | `swls.shapes` | string[] | `[]` | Extra SHACL shape URLs to load |
+| `swls.workspaceIndex` | boolean | `false` | Load the workspace's RDF files (`.ttl`, `.nt`, `.owl`, `.trig`, `.n3`) in the background at startup, so their classes, properties and shapes are known without opening them. Off by default: it can slow down startup in large workspaces |
 | `swls.prefixDisabled` | string[] | `[]` | Prefixes from prefix.cc to hide from completions |
 | `swls.completion.mode` | string | `"none"` | Property completion mode: `none` (server default), `loose` (all properties), `strict` (domain-matched only) |
 | `swls.completion.exceptions` | string[] | `[]` | Namespace IRIs that get the **opposite** treatment of `completion.mode`: forced strict in `loose` mode, always suggested in `strict` mode. Ignored when mode is `none` |
@@ -97,11 +98,13 @@ All settings live under the `swls` prefix.
 | `completion_property` | Property completion |
 | `completion_prefix` | Prefix-name completion |
 | `completion_subject` | Subject-IRI completion (Turtle only) |
+| `completion_shape_template` | SHACL shape snippet completions |
 | `hover` | Hover entirely |
 | `hover_type` | Inferred-type hover |
 | `hover_class` | Class documentation hover |
 | `hover_property` | Property documentation hover |
 | `hover_excluded_property` | Allow-listed-property hover explanation |
+| `hover_shape_property` | SHACL property-shape hover |
 | `goto_definition` | Goto-definition entirely |
 | `goto_definition_components_js` | Components.js goto-definition |
 | `goto_type_definition` | Goto type-definition |
@@ -114,6 +117,11 @@ All settings live under the `swls` prefix.
 | `code_action_organize_imports` | The "Organize Imports" quick-fix |
 | `code_action_blank_node_refactor` | Blank-node refactor quick-fixes |
 | `inlay_hint` | Inlay hints |
+| `workspace_index` | Background loading of workspace RDF files (already disabled unless `swls.workspaceIndex` is `true`) |
+| `document_link` | Links on prefix and `owl:imports` IRIs |
+| `document_symbol` | Document outline |
+| `folding_range` | Folding ranges |
+| `workspace_symbol` | Workspace symbol search |
 
 > Deprecated but still honored, so existing configs keep working: the per-feature `swls.disable.<name>`, per-language `swls.<lang>` and `swls.format.<lang>` booleans, and `swls.completion.strict` / `swls.completion.except` (replaced by `swls.completion.exceptions`).
 

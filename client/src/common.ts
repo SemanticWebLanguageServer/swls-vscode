@@ -129,8 +129,17 @@ export function buildClientOptions(
   const legacyDisabled = DISABLE_TOGGLES.filter(([key]) =>
     cfg.get<boolean>(`disable.${key}`, false),
   ).map(([, value]) => value);
+  // Workspace indexing is opt-in: unless `swls.workspaceIndex` is true, tell
+  // the server to disable `workspace_index`.
+  const workspaceIndexOff = cfg.get<boolean>("workspaceIndex", false)
+    ? []
+    : ["workspace_index"];
   const disabled = [
-    ...new Set([...cfg.get<string[]>("disabled", []), ...legacyDisabled]),
+    ...new Set([
+      ...cfg.get<string[]>("disabled", []),
+      ...legacyDisabled,
+      ...workspaceIndexOff,
+    ]),
   ];
   const prefixDisabled = cfg.get<string[]>("prefixDisabled", []);
   const completionMode = cfg.get<string>("completion.mode", "none");
