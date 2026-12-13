@@ -223,11 +223,13 @@
                 "completion_property",
                 "completion_prefix",
                 "completion_subject",
+                "completion_shape_template",
                 "hover",
                 "hover_type",
                 "hover_class",
                 "hover_property",
                 "hover_excluded_property",
+                "hover_shape_property",
                 "goto_definition",
                 "goto_definition_components_js",
                 "goto_type_definition",
@@ -239,7 +241,12 @@
                 "code_action",
                 "code_action_organize_imports",
                 "code_action_blank_node_refactor",
-                "inlay_hint"
+                "inlay_hint",
+                "workspace_index",
+                "document_link",
+                "document_symbol",
+                "folding_range",
+                "workspace_symbol"
               ],
               "enumDescriptions": [
                 "SHACL shape validation.",
@@ -253,11 +260,13 @@
                 "RDF property/predicate-name completion.",
                 "Prefix-name completion sourced from bundled LOV / prefix.cc data.",
                 "Subject-IRI completion that reuses subjects already used in the document (Turtle only).",
+                "Snippet completions that fill in the properties SHACL shapes expect for the subject.",
                 "Master switch: hover (textDocument/hover) entirely.",
                 "Hover showing the inferred RDF type(s) of the term under the cursor.",
                 "Hover showing ontology documentation for an RDF class IRI.",
                 "Hover showing ontology documentation for a property/predicate IRI.",
                 "Hover explanation shown for a property that is only accepted because it is in allowed_properties.",
+                "Hover showing the SHACL property shapes that apply to a predicate of the subject.",
                 "Master switch: goto-definition (textDocument/definition) entirely.",
                 "Components.js-specific goto-definition (component/module/parameter IRIs and import/context URLs).",
                 "Goto type-definition.",
@@ -269,11 +278,21 @@
                 "Master switch: code actions (textDocument/codeAction) entirely.",
                 "The \"Organize Imports\" quick-fix that sorts @prefix declarations (Turtle).",
                 "The \"Extract blank node\" / \"Inline named blank node\" quick-fixes.",
-                "Inlay hints."
+                "Inlay hints.",
+                "Loading the workspace's RDF files in the background at startup (already off unless swls.workspaceIndex is true).",
+                "Document links for prefix and owl:imports IRIs.",
+                "Document outline (document symbols).",
+                "Folding ranges.",
+                "Workspace symbol search across all known documents."
               ]
             },
             "uniqueItems": true,
             "default": [  ]
+          },
+          "swls.workspaceIndex": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "Load every RDF file (`.ttl`, `.nt`, `.owl`, `.trig`, `.n3`) in the workspace folders in the background at startup, so their classes, properties and shapes are known without opening them. Git-ignored files, hidden folders, `node_modules` and `target` are skipped. Off by default: it can slow down startup in large workspaces."
           },
           "swls.prefixDisabled": {
             "type": "array",
