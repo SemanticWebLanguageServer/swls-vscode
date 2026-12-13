@@ -92,7 +92,7 @@ async function install(
   channel: vscode.OutputChannel,
   version?: string,
 ): Promise<string> {
-  version = version ?? (await getLatestRelease());
+  version = version ?? (await getLatestRelease("stable")).tag;
 
   const binaryPath = path.join(context.extensionPath, BINARY_NAME);
   const tmpPath = path.join(context.extensionPath, `${BINARY_NAME}.tmp`);
@@ -128,18 +128,52 @@ async function install(
   return binaryPath;
 }
 
-async function getLatestRelease(): Promise<string> {
+/** A release to install: its tag (for the download URL) and the version the
+ *  binary it contains reports (to compare with the installed one). */
+interface Release {
+  tag: string;
+  version: string;
+}
+
+/** `stable` follows the `swls-vX.Y.Z` releases, `nightly` the rolling
+ *  `nightly` release that is rebuilt on every push to main. */
+type Channel = "stable" | "nightly";
+
+async function getLatestRelease(channel: Channel): Promise<Release> {
+  if (channel === "nightly") {
+    const res = await fetch(
+      `https://api.github.com/repos/${REPO}/releases/tags/nightly`,
+      { signal: AbortSignal.timeout(10_000) },
+    );
+    if (!res.ok) {
+      throw new Error(`No nightly release found (status ${res.status})`);
+    }
+    const json: { tag_name: string; name?: string } = await res.json();
+    // The release is named after the build ("nightly-f8d8ea8"), which is
+    // also the version its binaries report.
+    if (!json.name) {
+      throw new Error("The nightly release has no name");
+    }
+    return { tag: json.tag_name, version: json.name };
+  }
+
   const res = await fetch(`https://api.github.com/repos/${REPO}/releases`, {
     signal: AbortSignal.timeout(10_000),
   });
   const json: { tag_name: string }[] = await res.json();
   // Match only the main binary releases (swls-vX.Y.Z), not the per-language
-  // sub-crate tags (swls-lang-*, swls-core-*) which also start with "swls-".
+  // sub-crate tags (swls-lang-*, swls-core-*) which also start with "swls-",
+  // nor the rolling nightly release.
   const latest = json.find((x) => /^swls-v\d/.test(x.tag_name ?? ""));
   if (!latest) {
     throw new Error("No valid release found");
   }
-  return latest.tag_name;
+  // `swls --version` reports a bare semver (e.g. "0.3.0") or the release tag
+  // ("swls-v0.3.0"); both are normalized to the bare semver.
+  return {
+    tag: latest.tag_name,
+    version: latest.tag_name.replace(/^swls-v/, ""),
+  };
 }
 
 async function checkForUpdates(
@@ -159,20 +193,20 @@ async function checkForUpdates(
   // as `latestVersion` below so equal versions actually compare equal.
   currentVersion = currentVersion.replace(/^swls-v/, "");
 
-  let latestTag: string;
+  const releaseChannel =
+    vscode.workspace.getConfiguration("swls").get<Channel>("channel") ??
+    "stable";
+  let latest: Release;
   try {
-    latestTag = await getLatestRelease();
+    latest = await getLatestRelease(releaseChannel);
   } catch (err) {
-    channel.appendLine(`Failed to fetch latest release: ${err}`);
+    channel.appendLine(`Failed to fetch latest ${releaseChannel} release: ${err}`);
     return;
   }
-  // `swls --version` reports a bare semver (e.g. "0.3.0") while the release
-  // tag is prefixed ("swls-v0.3.0"). Normalize before comparing/displaying so
-  // an up-to-date binary doesn't keep prompting to update.
-  const latestVersion = latestTag.replace(/^swls-v/, "");
+  const latestVersion = latest.version;
 
   if (currentVersion === latestVersion) {
-    channel.appendLine(`Already at latest version: ${currentVersion}`);
+    channel.appendLine(`Already at latest ${releaseChannel} version: ${currentVersion}`);
     return;
   }
 
@@ -194,7 +228,7 @@ async function checkForUpdates(
   if (!doUpdate) {return;}
 
   try {
-    await install(context, channel, latestTag);
+    await install(context, channel, latest.tag);
   } catch (err) {
     channel.appendLine(`Failed to install: ${err}`);
     vscode.window.showWarningMessage(`swls: installation failed. (${err})`);
@@ -350,6 +384,27 @@ export async function activate(context: ExtensionContext) {
       channel.appendLine(`Update check failed: ${err}`);
     });
   }
+
+  // Switching between stable and nightly offers the other channel's build
+  // right away instead of at the next start.
+  context.subscriptions.push(
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (!e.affectsConfiguration("swls.channel")) {
+        return;
+      }
+      const cfg = vscode.workspace.getConfiguration("swls");
+      if (cfg.get<boolean>("forceWasm") || cfg.get<string>("command", "").trim()) {
+        return;
+      }
+      checkForUpdates(
+        cfg.get<boolean>("automaticUpdate") ?? false,
+        context,
+        channel,
+      ).catch((err) => {
+        channel.appendLine(`Update check failed: ${err}`);
+      });
+    }),
+  );
 }
 
 export async function deactivate(): Promise<void> {

@@ -72,6 +72,7 @@ All settings live under the `swls` prefix.
 | `swls.languages` | string[] | `["turtle", "trig", "n3", "jsonld"]` | Languages SWLS is enabled for. Values: `turtle`, `trig`, `n3`, `jsonld`, `sparql` (experimental) |
 | `swls.formatLanguages` | string[] | `["turtle"]` | Languages document formatting is enabled for. Values: `turtle`, `trig`, `n3`, `jsonld` |
 | `swls.checkUpdate` | boolean | `true` | Check GitHub for new releases on startup |
+| `swls.channel` | string | `"stable"` | Releases to install and update to: `stable` (`swls-vX.Y.Z`) or `nightly` (latest build of `main`) |
 | `swls.automaticUpdate` | boolean | `false` | Install updates without prompting |
 | `swls.log` | string | `"debug"` | Log level: `error`, `warn`, `info`, `debug`, `trace` |
 | `swls.ontologies` | string[] | `[]` | Extra ontology URLs to load |
