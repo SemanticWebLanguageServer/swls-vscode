@@ -150,6 +150,16 @@
             "default": true,
             "description": "Check for new releases from GitHub."
           },
+          "swls.channel": {
+            "type": "string",
+            "enum": [ "stable", "nightly" ],
+            "enumDescriptions": [
+              "Released versions (swls-vX.Y.Z).",
+              "The latest build of main, rebuilt on every push. Newer, but not tested as a release."
+            ],
+            "default": "stable",
+            "markdownDescription": "Which swls releases to install and update to. Used when `#swls.command#` is empty and `#swls.checkUpdate#` is on."
+          },
           "swls.automaticUpdate": {
             "type": "boolean",
             "default": false,
